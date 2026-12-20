@@ -48,18 +48,21 @@ def make_round_fn(use_graph: bool):
 def play(seed: int, cause: str, player: Player, run) -> dict:
     f = Factory(seed, cause, player=player)
     first_alarm = first_cause = None
-    alarms = inspection_alarms = 0
+    alarms = inspection_alarms = unclear_alarms = 0
     for _ in range(f.cfg.rounds):
         rep, resume = run(f.play_round())
         if rep["signal"] and rep["rca"]["top_cause"] == "Inspection":
             inspection_alarms += 1          # the inspector, not the process, is out of control: a true signal
+        elif rep["signal"] and rep["rca"]["top_cause"] == "Unclear":
+            unclear_alarms += 1             # alarm, but the elves honestly name no cause
         elif rep["signal"]:
             alarms += 1
             if first_alarm is None:
                 first_alarm, first_cause = f.round, rep["rca"]["top_cause"]
-        if rep.get("awaiting_santa"):
-            f.decide("stop", resume("stop", rep))          # Santa follows the elves' advice
-    return {"seed": seed, "cause": cause, "drift_start": f.drift_start, "fixed": f.fixed, "alarms": alarms, "inspection_alarms": inspection_alarms,
+        if rep.get("awaiting_santa"):                     # Santa follows the elves' advice
+            d = "stop" if rep["recommendation"] == "stop" else "continue"
+            f.decide(d, resume(d, rep))
+    return {"seed": seed, "cause": cause, "drift_start": f.drift_start, "fixed": f.fixed, "alarms": alarms, "inspection_alarms": inspection_alarms, "unclear_alarms": unclear_alarms,
             "first_alarm": first_alarm, "first_cause": first_cause}
 
 
@@ -76,7 +79,8 @@ def bench_detection(run, seeds: int) -> dict:
             }
         healthy = [play(s, "none", player, run) for s in range(seeds)]
         rows[(pname, "none")] = {"false_alarm_rate": sum(g["alarms"] for g in healthy) / (5 * len(healthy)),
-                                 "inspection_alarm_rate": sum(g["inspection_alarms"] for g in healthy) / (5 * len(healthy))}
+                                 "inspection_alarm_rate": sum(g["inspection_alarms"] for g in healthy) / (5 * len(healthy)),
+                                 "unclear_alarm_rate": sum(g["unclear_alarms"] for g in healthy) / (5 * len(healthy))}
     return rows
 
 
@@ -148,8 +152,9 @@ def main(argv=None) -> int:
              "|---|---|---|---|---|"]
     for (p, c), v in det.items():
         if c == "none":
-            lines.append(f"| {p} | *healthy factory* | process false alarms: {v['false_alarm_rate']:.1%} of rounds | "
-                         f"inspection alarms: {v['inspection_alarm_rate']:.1%} | |")
+            lines.append(f"| {p} | *healthy factory* | wrong cause blamed: {v['false_alarm_rate']:.1%} of rounds | "
+                         f"alarms with no dominant cause: {v['unclear_alarm_rate']:.1%} | "
+                         f"inspection alarms: {v['inspection_alarm_rate']:.1%} |")
         else:
             d = "–" if v["delay"] is None else f"{v['delay']:.2f}"
             lines.append(f"| {p} | {c} | {v['detection']:.0%} | {v['diagnosis']:.0%} | {d} |")
@@ -165,7 +170,9 @@ def main(argv=None) -> int:
     lines += ["", "- The lazy player (catches nothing) shows that the sleigh audit keeps the SPC honest even "
               "when inspection fails.",
               "- On a healthy factory, an *inspection alarm* is not a false alarm: the player throws away more good "
-              "toys than the workshop history (2%), and the elves rightly blame inspection, not the process."]
+              "toys than the workshop history (2%), and the elves rightly blame inspection, not the process.",
+              "- *No dominant cause*: the chart raised an alarm but no cause explains ≥ 50% of the defects; the elves "
+              "say so and advise to watch the next round instead of blaming a cause at random."]
     (OUT / "results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     (OUT / "results.json").write_text(json.dumps(
         {"elves": "graph" if a.graph else "rules", "seconds": secs, "worst": worst, "gates": gates, "auditor": aud,

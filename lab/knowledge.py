@@ -36,6 +36,9 @@ WHYS = {
     "Measurement": ["Many good toys end up in the reject bin", "The scale reads them below 390 g",
                     "Re-weighed on the reference scale, they are fine: the scale is biased",
                     "The scale was moved and never recalibrated", "No calibration schedule and no Gage R&R study"],
+    "Unclear": ["The chart crossed an alarm limit", "But the defects are spread over several causes",
+                "No single cause explains half of them", "Rule-based charts also raise false alarms (about 1 round in 50)",
+                "Watch the next round before acting"],
     "Inspection": ["Good toys end up in the reject bin", "The scale agrees with the reference: toys are fine",
                    "The inspector rejects on doubt", "The defect catalogue is not at the station",
                    "No visual standard (boundary samples) for inspectors"],
@@ -49,4 +52,5 @@ FIX = {
     "Environment": "move the buffer zone back to the warm side",
     "Measurement": "recalibrate the scale (and plan a Gage R&R)",
     "Inspection": "put boundary samples at the inspection station",
+    "Unclear": "look everywhere, but find nothing specific to fix",
 }

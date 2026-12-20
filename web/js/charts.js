@@ -38,7 +38,7 @@
       if (i < 0) return;
       const xs = x(i) - (W - m.l - m.r) / n / 2;
       el("line", { x1: xs, x2: xs, y1: m.t - 4, y2: H - m.b, class: "event" }, svg);
-      el("text", { x: xs + 3, y: m.t + 6, class: "event-t" }, svg).textContent = "🛑 fix " + (ev.cause || "");
+      el("text", { x: xs + 3, y: m.t + 6, class: "event-t" }, svg).textContent = ev.cause && ev.cause !== "Unclear" ? "🛑 fix " + ev.cause : "🛑 line stop";
     });
     const labelYs = [];
     series.forEach(function (s) {
@@ -76,7 +76,7 @@
     const y = function (v) { return H - m.b - v / max * (H - m.t - m.b); };
     const yc = function (c) { return H - m.b - c * (H - m.t - m.b); };
     par.rows.forEach(function (r, i) {
-      el("rect", { x: m.l + i * bw + 5, y: y(r.count), width: bw - 10, height: H - m.b - y(r.count), class: i === 0 ? "bar top" : "bar", rx: 3 }, svg);
+      el("rect", { x: m.l + i * bw + 5, y: y(r.count), width: bw - 10, height: H - m.b - y(r.count), class: i === 0 && !opts.noTop ? "bar top" : "bar", rx: 3 }, svg);
       el("text", { x: m.l + i * bw + bw / 2, y: y(r.count) - 4, "text-anchor": "middle", class: "val" }, svg).textContent = r.count;
       el("text", { x: m.l + i * bw + bw / 2, y: H - m.b + 14, "text-anchor": "middle", class: "tick small" }, svg).textContent = r.key;
     });

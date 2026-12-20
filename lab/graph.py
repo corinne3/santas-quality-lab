@@ -61,6 +61,8 @@ def build_graph(narrator: Narrator, checkpointer=None):
     def root_cause(state: MeetingState) -> dict:
         insp, ctrl = state["inspection"], state["control"]
         template = analysis.choose_cause(insp, ctrl)          # the cause is chosen by code
+        if template["top_cause"] == "Unclear":                 # nothing to explain: no LLM call
+            return {"template": template, "facts": None, "draft": None, "llm_error": None, "attempts": 0}
         facts = rca_facts(analysis.assemble(state["payload"], insp, ctrl, template))
         prev = state.get("audit")
         feedback = "; ".join(prev["issues"]) if prev and not prev["passed"] else None
@@ -75,6 +77,10 @@ def build_graph(narrator: Narrator, checkpointer=None):
 
     def auditor(state: MeetingState) -> dict:
         n = state["attempts"]
+        if state["template"]["top_cause"] == "Unclear":
+            return {"audit": {"passed": True, "issues": [], "attempts": 0, "fallback": False, "llm_seconds": None,
+                              "skipped": "no dominant cause: rule-based message, no LLM needed"},
+                    "rca": {**state["template"], "written_by": "rules (no dominant cause)"}}
         if state.get("draft") is None:
             result = {"passed": False, "issues": [f"no draft ({state.get('llm_error')})"]}
         else:

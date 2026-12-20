@@ -25,6 +25,9 @@
     Measurement: ["Many good toys end up in the reject bin", "The scale reads them below 390 g",
       "Re-weighed on the reference scale, they are fine: the scale is biased",
       "The scale was moved and never recalibrated", "No calibration schedule and no Gage R&R study"],
+    Unclear: ["The chart crossed an alarm limit", "But the defects are spread over several causes",
+      "No single cause explains half of them", "Rule-based charts also raise false alarms (about 1 round in 50)",
+      "Watch the next round before acting"],
     Inspection: ["Good toys end up in the reject bin", "The scale agrees with the reference: toys are fine",
       "The inspector rejects on doubt", "The defect catalogue is not at the station",
       "No visual standard (boundary samples) for inspectors"]
@@ -109,7 +112,12 @@
     const signal = defSignal || frSignal;
     let top = null, share = null, why = null;
     if (frSignal && biasSuspect) { top = "Measurement"; why = "the scale reads " + bias.toFixed(1) + " g off the reference"; }
-    else if (defSignal && par.rows[0]) { top = par.rows[0].key; share = par.rows[0].count / par.total; }
+    else if (defSignal && par.rows[0]) {
+      top = par.rows[0].key; share = par.rows[0].count / par.total;
+      // name a cause only if it clearly dominates: ≥ 50 % of the defects and no tie with the 2nd
+      const dominant = share >= 0.5 && (par.rows.length < 2 || par.rows[0].count > par.rows[1].count);
+      if (!dominant) { why = par.rows[0].key; top = "Unclear"; }
+    }
     else if (frSignal) { top = "Inspection"; why = "good toys are rejected although the scale is accurate"; }
     const hits = chart.newHits.map(function (h) { return "defects: " + h.text; })
       .concat(chartFr.newHits.map(function (h) { return "false rejects: " + h.text; }))
@@ -119,7 +127,7 @@
     const ws = pts[chart.windowStart];
     const lastStop = stops.length ? stops[stops.length - 1] : null;
     const windowText = lastStop
-      ? "Window: since the " + (lastStop.cause || "corrective") + " fix after round " + lastStop.round + " (" + (ws.round === payload.round ? "round " + ws.round : "rounds " + ws.round + "–" + payload.round) + ")."
+      ? "Window: since the " + (lastStop.cause && lastStop.cause !== "Unclear" ? lastStop.cause + " fix" : "line stop") + " after round " + lastStop.round + " (" + (ws.round === payload.round ? "round " + ws.round : "rounds " + ws.round + "–" + payload.round) + ")."
       : "Window: whole history (" + (payload.round === 1 ? "round 1" : "rounds 1–" + payload.round) + ").";
     const curIdx = pts.map(function (p, i) { return p.round === payload.round ? i : -1; }).filter(function (i) { return i >= 0; });
     const vals = function (c) { return curIdx.map(function (i) { return pct(c.points[i].p); }).join(", "); };
@@ -145,18 +153,21 @@
       inspector: "Inspector Elf: sleigh audit found " + escaped + " defective toy(s) shipped. " + (byPlayer + byScale) + " toy" + (byPlayer + byScale === 1 ? "" : "s") + " in the reject bin (" + byPlayer + " by you, " + byScale +
         " by the scale). " + par.total + " defective made in total (bin + sleigh), " + falseRejects + " good (" + frPlayer + " by you, " + frScale + " by the scale). " + biasText,
       spc: "SPC Elf — " + windowText + " " + numbers + " " +
-        (signal ? "OUT OF CONTROL: " + hits.join("; ") + ". I recommend stopping the line."
+        (signal ? "OUT OF CONTROL: " + hits.join("; ") + ". The Root-Cause Elf investigates."
                 : "No rule triggered → in statistical control, common-cause noise only. Keep running.") + handledTxt,
       rca: signal && top ? {
         top_cause: top,
         share: share,
         whys: WHYS[top],
-        narrative: "Root-Cause Elf: " + (share != null
-          ? top + " accounts for " + Math.round(100 * share) + "% of this round's defects."
-          : top + " — the problem is not the toys: " + why + ".") +
-          " Five whys point to: " + WHYS[top][4].charAt(0).toLowerCase() + WHYS[top][4].slice(1) + "."
+        narrative: top === "Unclear"
+          ? "Root-Cause Elf: Unclear — no single cause stands out (the biggest, " + why + ", is only " + Math.round(100 * share) +
+            "% of this round's defects). Possibly a false alarm: keep running and watch the next round."
+          : "Root-Cause Elf: " + (share != null
+            ? top + " accounts for " + Math.round(100 * share) + "% of this round's defects."
+            : top + " — the problem is not the toys: " + why + ".") +
+            " Five whys point to: " + WHYS[top][4].charAt(0).toLowerCase() + WHYS[top][4].slice(1) + "."
       } : null,
-      recommendation: signal ? "stop" : "continue",
+      recommendation: signal ? (top === "Unclear" ? "watch" : "stop") : "continue",
       awaiting_santa: signal
     };
     return Promise.resolve(report);
@@ -164,7 +175,8 @@
 
   const FIX = { Machine: "clean and service the paint machine", Manpower: "retrain the seasonal elves",
     Material: "quarantine the dry pine batch", Method: "reload the naughty/nice list", Environment: "move the buffer zone back to the warm side",
-    Measurement: "recalibrate the scale (and plan a Gage R&R)", Inspection: "put boundary samples at the inspection station" };
+    Measurement: "recalibrate the scale (and plan a Gage R&R)", Inspection: "put boundary samples at the inspection station",
+    Unclear: "look everywhere, but find nothing specific to fix" };
 
   function decide(threadId, decision, report) {
     const cause = report && report.rca ? report.rca.top_cause : null;

@@ -117,7 +117,8 @@ class Factory:
 
 
 def play_game(seed: int, cause: str | None, analyze: Callable[[dict], dict],
-              policy: Callable[[dict], str] = lambda rep: "stop", **kw) -> dict:
+              policy: Callable[[dict], str] = lambda rep: "stop" if rep["recommendation"] == "stop" else "continue",
+              **kw) -> dict:
     """Play a full game with an elves function and a Santa policy; return a trace for evaluation."""
     f = Factory(seed, cause, **kw)
     trace = {"seed": seed, "cause": f.cause, "drift_start": f.drift_start, "rounds": []}

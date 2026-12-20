@@ -364,6 +364,7 @@
     ban.textContent = !rep.signal ? "✅ LINE UNDER CONTROL — keep running"
       : top === "Measurement" ? "🚨 OUT OF CONTROL — the scale is throwing away good toys"
       : top === "Inspection" ? "🚨 OUT OF CONTROL — too many good toys thrown away at inspection"
+      : top === "Unclear" ? "🚨 OUT OF CONTROL — but no single cause stands out (possible false alarm)"
       : "🚨 OUT OF CONTROL — too many defective toys" + (top ? " (mostly " + top + ")" : "");
     box.appendChild(ban);
 
@@ -396,7 +397,7 @@
       const r = document.createElement("div"); r.className = "rca";
       r.innerHTML = "<p><span class='who'>🧠</span> </p><ol></ol>";
       r.querySelector("p").appendChild(document.createTextNode(rep.rca.narrative));
-      if (rep.audit) {   // LangGraph elves only: who wrote the text and did the Auditor Elf accept it?
+      if (rep.audit && !rep.audit.skipped) {   // LangGraph elves only: who wrote the text and did the Auditor Elf accept it?
         const au = document.createElement("p"); au.className = "audit " + (rep.audit.fallback ? "warn" : "ok");
         au.textContent = rep.audit.fallback
           ? "⚠ Auditor Elf rejected the LLM text after " + rep.audit.attempts + " attempt" + (rep.audit.attempts > 1 ? "s" : "") +
@@ -407,11 +408,20 @@
             (rep.audit.attempts > 1 ? " (2nd draft, the 1st one was rejected)" : "") + ".";
         r.appendChild(au);
       }
-      rep.rca.whys.forEach(function (w, i) { const li = document.createElement("li"); li.textContent = "Why " + (i + 1) + "? " + w; r.querySelector("ol").appendChild(li); });
+      rep.rca.whys.forEach(function (w, i) {
+        const li = document.createElement("li");
+        li.textContent = (top === "Unclear" ? "" : "Why " + (i + 1) + "? ") + w;
+        r.querySelector("ol").appendChild(li);
+      });
+      if (rep.audit && rep.audit.skipped) {
+        const au = document.createElement("p"); au.className = "audit ok";
+        au.textContent = "ℹ No LLM call: with no dominant cause there is nothing to explain yet.";
+        r.appendChild(au);
+      }
       if (rep.pareto.rows.length > 1 && top !== "Measurement" && top !== "Inspection") {
         const f = document.createElement("figure"); f.className = "pareto";
         f.innerHTML = "<figcaption>Defective toys this round, by cause</figcaption>";
-        f.appendChild(C.paretoSvg(rep.pareto, { width: 360, height: 150, noCum: true })); r.appendChild(f);
+        f.appendChild(C.paretoSvg(rep.pareto, { width: 360, height: 150, noCum: true, noTop: top === "Unclear" })); r.appendChild(f);
       }
       talk.appendChild(r);
     }
@@ -422,8 +432,13 @@
     if (rep.awaiting_santa) {
       const q = document.createElement("p"); q.className = "santa-q";
       q.textContent = "🎅 Santa, your call:"; box.appendChild(q);
-      actions.appendChild(btn("🛑 Stop the line & fix " + (top || ""), "primary", function () { decide(rep, "stop"); }));
-      actions.appendChild(btn("▶ Keep running", "secondary", function () { decide(rep, "continue"); }));
+      if (rep.recommendation === "watch") {
+        actions.appendChild(btn("▶ Keep running & watch (recommended)", "primary", function () { decide(rep, "continue"); }));
+        actions.appendChild(btn("🛑 Stop to investigate", "secondary", function () { decide(rep, "stop"); }));
+      } else {
+        actions.appendChild(btn("🛑 Stop the line & fix " + (top || ""), "primary", function () { decide(rep, "stop"); }));
+        actions.appendChild(btn("▶ Keep running", "secondary", function () { decide(rep, "continue"); }));
+      }
     } else {
       st.reports.push({ round: st.round, decision: "none" });
       actions.appendChild(nextButton());
@@ -528,7 +543,10 @@
       const src = document.createElement("p"); src.className = "src"; src.textContent = "Written by: " + fin.source + " · seed " + seed; box.appendChild(src);
       const a = document.createElement("div"); a.className = "actions";
       a.appendChild(btn("Play again 🔁", "primary", function () { location.search = ""; }));
-      a.appendChild(btn("Replay this factory (same seed)", "secondary", function () { location.search = "?seed=" + seed; }));
+      a.appendChild(btn("Replay this factory (same seed)", "secondary", function () {
+        // same seed AND same demo cause, so the factory is exactly the same
+        location.search = "?seed=" + seed + (SIX_M.indexOf(forced) >= 0 ? "&cause=" + forced : "") + "&autostart=1";
+      }));
       box.appendChild(a);
       showOverlay(box);
     });

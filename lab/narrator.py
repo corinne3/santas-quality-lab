@@ -27,16 +27,18 @@ class Narrator(Protocol):
 RCA_PROMPT = """You are the Root-Cause Elf (Six Sigma expert) of Santa's toy workshop. The facts are decided: do not change them.
 Root cause: {top_cause}. Evidence: {evidence}. Symptom seen this round: {symptom}. Fix: {fix}.
 Reasoning to follow (rephrase it): {hints}
-Reply with JSON only, with these 6 keys:
+Why 1 is already written: "{symptom}". Write Why 2 to Why 5, from that symptom down to the root cause.
+Why 5 must say what is missing in the process or organisation (e.g. a check, a schedule, a standard), not just "{top_cause}".
+Reply with JSON only, with these 5 keys:
 {{"narrative": "<1-2 sentences, max 40 words, naming {top_cause} as the root cause, numbers only from the facts>",
- "why1": "<the symptom seen this round>", "why2": "...", "why3": "...", "why4": "...", "why5": "<the root cause>"}}
+ "why2": "...", "why3": "...", "why4": "...", "why5": "..."}}
 Each why: max 14 words. Do not mention any other 6M cause.{feedback}"""
 
 # Ollama "structured outputs": the model is forced to fill exactly these keys (no missing why).
 RCA_SCHEMA = {
     "type": "object",
-    "properties": {"narrative": {"type": "string"}, **{f"why{i}": {"type": "string"} for i in range(1, 6)}},
-    "required": ["narrative", "why1", "why2", "why3", "why4", "why5"],
+    "properties": {"narrative": {"type": "string"}, **{f"why{i}": {"type": "string"} for i in range(2, 6)}},
+    "required": ["narrative", "why2", "why3", "why4", "why5"],
 }
 
 LETTER_PROMPT = """You are Santa, Quality Manager of the North Pole workshop. Write a short, warm letter
@@ -167,8 +169,9 @@ class OllamaNarrator:
         fb = f"\n\nYour previous answer was rejected by the Auditor Elf: {feedback}. Fix it." if feedback else ""
         msg = self._json.invoke(RCA_PROMPT.format(feedback=fb, **facts))
         data = json.loads(_strip_fences(msg.content))
-        whys = [str(data[f"why{i}"]).strip() for i in range(1, 6) if data.get(f"why{i}")] or \
-            [str(w).strip() for w in data.get("whys", [])]
+        # Why 1 is the observed fact, written by code; the LLM writes Why 2..5
+        why1 = facts["symptom"][0].upper() + facts["symptom"][1:]
+        whys = [why1] + [str(data[f"why{i}"]).strip() for i in range(2, 6) if data.get(f"why{i}")]
         return {"narrative": str(data.get("narrative", "")).strip(), "whys": whys}
 
     def write_letter(self, summary: dict) -> str:

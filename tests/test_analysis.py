@@ -30,3 +30,19 @@ def test_measurement_alarm_comes_from_false_rejects_and_scale_bias():
     assert rep["signal"] and rep["scale_suspect"]
     assert rep["rca"]["top_cause"] == "Measurement"
     assert rep["chart_false"]["newHits"] and rep["rejects"]["false_by_scale"] > 10
+
+
+def test_no_dominant_cause_is_reported_as_unclear_not_blamed():
+    # an alarm where defects are spread over several causes: the elves must not pick one at random
+    toys = []
+    def add(rnd, sub, defects, n=20):
+        for i in range(n):
+            d = defects[i] if i < len(defects) else None
+            toys.append({"round": rnd, "subgroup": sub, "toy": "bear", "defect": d, "ejected": bool(d),
+                         "ejected_by": "player" if d else None, "reading_g": 400.0, "reference_g": 400.0 if d else None})
+    add(1, 0, ["paint", "missing", "crack", "tag", "frost", "paint"])      # 30 % > UCL 25 %
+    add(1, 1, ["missing", "crack", "tag", "frost", "paint", "missing"])    # but no cause ≥ 50 %
+    payload = {"game_id": "t", "round": 1, "p0": 0.075, "p0_false": 0.02, "toys": toys, "stops": []}
+    rep = analyze_round(payload)
+    assert rep["signal"] and rep["rca"]["top_cause"] == "Unclear"
+    assert rep["recommendation"] == "watch" and "false alarm" in rep["rca"]["narrative"]

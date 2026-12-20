@@ -38,7 +38,8 @@ def test_lies_are_caught(lie):
 def test_common_words_are_not_mistaken_for_causes():
     facts = rca_facts(alarm_report("Material"))
     draft = {"narrative": "Root-Cause Elf: Material is the root cause; incoming material inspection was paused "
-                          "and the machine kept running.", "whys": ["a", "b", "c", "d", "e"]}
+                          "and the machine kept running.",
+             "whys": ["a", "b", "c", "d", "Incoming inspection was paused by the supplier team"]}
     assert audit(draft, facts)["passed"]
 
 
@@ -59,3 +60,13 @@ def test_letter_audit():
     assert audit_letter(letter_template(s), s)["passed"]
     bad = "Dear Mrs Claus, we delivered 999 toys and only 1 defect. Ho ho ho"
     assert not audit_letter(bad, s)["passed"]
+
+
+def test_why5_that_only_repeats_the_cause_is_rejected():
+    facts = rca_facts(alarm_report("Environment"))
+    whys = ["5 toys came out with frost", "Toys wait near the door", "Buffer zone moved", "Layout changed",
+            "Environment is the root cause."]
+    res = audit({"narrative": "Root-Cause Elf: Environment is the root cause.", "whys": whys}, facts)
+    assert not res["passed"] and "why 5" in res["issues"][0]
+    whys[4] = "No temperature check in the layout-change procedure"
+    assert audit({"narrative": "Root-Cause Elf: Environment is the root cause.", "whys": whys}, facts)["passed"]

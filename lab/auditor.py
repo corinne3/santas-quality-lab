@@ -49,9 +49,22 @@ def audit(draft: dict, facts: dict, signal: bool = True) -> dict:
             issues.append(f"why {i} is empty")
         elif len(str(w).split()) > 25:
             issues.append(f"why {i} is too long")
+    if len(whys) == 5 and not _states_a_root_cause(str(whys[4]), top):
+        issues.append(f"why 5 must say what is missing in the process (a check, a schedule, a standard…), "
+                      f"not just repeat '{top}'")
     if len(text.split()) > 70:
         issues.append("the narrative is too long (max 70 words)")
     return {"passed": not issues, "issues": issues}
+
+
+FILLER = {"the", "a", "an", "is", "was", "are", "root", "cause", "causes", "of", "to", "it", "this", "that",
+          "because", "problem", "issue", "main", "real", "factor", "due", "in", "by", "and", "defects", "defect"}
+
+
+def _states_a_root_cause(why5: str, top: str) -> bool:
+    """Why 5 must carry content beyond the cause's name: at least 3 meaningful words."""
+    words = [w for w in re.findall(r"[a-z]+", why5.lower()) if w not in FILLER and w != top.lower()]
+    return len(words) >= 3
 
 
 def audit_letter(letter: str, summary: dict) -> dict:

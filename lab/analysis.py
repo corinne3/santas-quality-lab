@@ -135,7 +135,9 @@ def control(payload: dict) -> dict:
     last_stop = stops[-1] if stops else None
     if last_stop:
         span = f"round {ws['round']}" if ws["round"] == rnd else f"rounds {ws['round']}–{rnd}"
-        window_text = f"Window: since the {last_stop.get('cause') or 'corrective'} fix after round {last_stop['round']} ({span})."
+        c = last_stop.get("cause")
+        what = f"{c} fix" if c and c != "Unclear" else "line stop"
+        window_text = f"Window: since the {what} after round {last_stop['round']} ({span})."
     else:
         window_text = "Window: whole history (" + ("round 1" if rnd == 1 else f"rounds 1–{rnd}") + ")."
     cur_idx = [i for i, p in enumerate(pts) if p["round"] == rnd]
@@ -152,7 +154,7 @@ def control(payload: dict) -> dict:
         "signal": signal,
         "rules_triggered": hits,
         "spc": (f"SPC Elf — {window_text} {numbers} " +
-                ("OUT OF CONTROL: " + "; ".join(hits) + ". I recommend stopping the line." if signal
+                ("OUT OF CONTROL: " + "; ".join(hits) + ". The Root-Cause Elf investigates." if signal
                  else "No rule triggered → in statistical control, common-cause noise only. Keep running.")
                 + handled_txt),
         # facts kept for the root-cause elf and the auditor
@@ -174,15 +176,24 @@ def choose_cause(insp: dict, ctrl: dict) -> dict | None:
         top, why = "Measurement", f"the scale reads {_fixed(insp['scale_bias_raw'])} g off the reference"
     elif def_signal and par["rows"]:
         top, share = par["rows"][0]["key"], par["rows"][0]["count"] / par["total"]
+        # name a cause only if it clearly dominates: ≥ 50 % of the defects and no tie with the 2nd
+        rows = par["rows"]
+        if not (share >= 0.5 and (len(rows) < 2 or rows[0]["count"] > rows[1]["count"])):
+            top, why = "Unclear", rows[0]["key"]
     elif fr_signal:
         top, why = "Inspection", "good toys are rejected although the scale is accurate"
     if not top:
         return None
-    lead = (f"{top} accounts for {_js_round(100 * share)}% of this round's defects." if share is not None
-            else f"{top} — the problem is not the toys: {why}.")
-    w5 = WHYS[top][4]
-    return {"top_cause": top, "share": share, "whys": list(WHYS[top]),
-            "narrative": f"Root-Cause Elf: {lead} Five whys point to: {w5[0].lower()}{w5[1:]}."}
+    if top == "Unclear":
+        narrative = (f"Root-Cause Elf: Unclear — no single cause stands out (the biggest, {why}, is only "
+                     f"{_js_round(100 * share)}% of this round's defects). Possibly a false alarm: "
+                     "keep running and watch the next round.")
+    else:
+        lead = (f"{top} accounts for {_js_round(100 * share)}% of this round's defects." if share is not None
+                else f"{top} — the problem is not the toys: {why}.")
+        w5 = WHYS[top][4]
+        narrative = f"Root-Cause Elf: {lead} Five whys point to: {w5[0].lower()}{w5[1:]}."
+    return {"top_cause": top, "share": share, "whys": list(WHYS[top]), "narrative": narrative}
 
 
 def assemble(payload: dict, insp: dict, ctrl: dict, rca: dict | None, source: str = "local rules") -> dict:
@@ -206,7 +217,7 @@ def assemble(payload: dict, insp: dict, ctrl: dict, rca: dict | None, source: st
         "inspector": insp["inspector"],
         "spc": ctrl["spc"],
         "rca": rca,
-        "recommendation": "stop" if ctrl["signal"] else "continue",
+        "recommendation": ("watch" if rca and rca["top_cause"] == "Unclear" else "stop") if ctrl["signal"] else "continue",
         "awaiting_santa": signal,
     }
 
