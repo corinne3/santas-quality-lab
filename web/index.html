@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Santa's Quality Lab — Six Sigma meets agentic AI</title>
+  <meta name="description" content="A Christmas quality-control game: catch defective toys, read the p-chart, and let LangGraph elves find the root cause while Santa stays the human in the loop.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%84%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>🎄 Santa's Quality Lab</h1>
+    <p class="tagline">Catch the defective toys before they reach the sleigh. The elves watch the control chart. Santa decides.</p>
+  </header>
+
+  <main>
+    <div class="hud" aria-live="polite">
+      <div><span>Round</span><b id="hud-round">0 / 5</b></div>
+      <div><span>Caught</span><b id="hud-caught">0</b></div>
+      <div><span>Defects shipped</span><b id="hud-escaped">0</b></div>
+      <div><span>Good toys lost</span><b id="hud-false">0</b></div>
+      <div><span>Sigma level</span><b id="hud-sigma">–</b></div>
+      <button id="mute" class="icon" title="Sound on/off">🔊</button>
+    </div>
+
+    <div class="stage">
+      <svg id="scene" viewBox="0 0 960 540" preserveAspectRatio="xMidYMid meet" aria-label="Toy workshop with a conveyor belt"></svg>
+      <div id="overlay" class="overlay">
+        <div id="overlay-body" class="panel">
+          <h2>Welcome to the North Pole workshop — the 6M edition</h2>
+          <p>Toys roll from the machine to Santa's sleigh. Some are defective:</p>
+          <ul class="legend">
+            <li><b>Machine</b> — grey paint smear</li>
+            <li><b>Machine</b> — under-filled: invisible, the scale rejects it automatically</li>
+            <li><b>Manpower</b> — missing part (dashed outline)</li>
+            <li><b>Material</b> — cracked wood</li>
+            <li><b>Method</b> — wrong tag (red ✗)</li>
+            <li><b>Environment</b> — frost damage (icy patch)</li>
+          </ul>
+          <p>Every toy crosses an automatic <b>checkweigher</b> (spec 400 ± 10 g): anything it reads outside the spec is kicked off the belt for you.
+            And the 6th M, <b>Measurement</b>? Trust your instruments… until the data says otherwise.</p>
+          <p><b>Click</b> a toy with a visible defect (or press <kbd>Space</kbd> when it is in the inspection window) to throw it in the reject bin.
+            Throwing away good toys costs money; shipping defects disappoints children.</p>
+          <p>Defects you miss are not lost for statistics: at the end of each round <b>Mrs Claus audits the sleigh</b>.
+            So the elves track the real process, and your inspection score separately.</p>
+          <p>After each round, the <b>elves</b> hold a quality meeting: control chart, Pareto, five whys.
+            When the process goes out of control, <b>you are Santa</b>: stop the line or keep running.</p>
+          <p class="src">Something is going to go wrong in this factory. Will you see it in the data?</p>
+          <div class="actions"><button id="start" class="primary">Start the shift ▶</button></div>
+          <div class="demo"><label for="demo-cause">Demo mode — hidden cause:</label>
+            <select id="demo-cause">
+              <option value="random">Random (surprise me)</option>
+              <option>Machine</option><option>Manpower</option><option>Material</option>
+              <option>Method</option><option>Environment</option><option>Measurement</option>
+            </select></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <span id="mode">Elves: local rules (offline)</span> ·
+    Six Sigma × agentic AI, by Corinne Bergès ·
+    <a href="https://github.com/corinne3/santas-quality-lab">source on GitHub</a>
+  </footer>
+
+  <script src="js/spc.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/elves-local.js"></script>
+  <script src="js/elves-remote.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

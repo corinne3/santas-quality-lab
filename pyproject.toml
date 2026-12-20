@@ -1,0 +1,10 @@
+[project]
+name = "santas-quality-lab"
+version = "0.1.0"
+description = "A Six Sigma Christmas game: SPC, root-cause analysis and LangGraph elves with Santa as the human in the loop."
+requires-python = ">=3.11"
+authors = [{ name = "Corinne Bergès" }]
+license = { text = "MIT" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

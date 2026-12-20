@@ -1,0 +1,3 @@
+# Optional: local tracing with Arize Phoenix (step 6)
+arize-phoenix>=11
+openinference-instrumentation-langchain>=0.1

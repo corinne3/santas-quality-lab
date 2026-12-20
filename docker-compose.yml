@@ -1,0 +1,17 @@
+# Optional: everything in containers (game + elves + Ollama).  docker compose up
+# Not needed on an 8 GB laptop: run `python -m lab.server` with a local Ollama instead.
+services:
+  ollama:
+    image: ollama/ollama
+    volumes: [ollama:/root/.ollama]
+  lab:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      SQL_MODEL: qwen2.5:1.5b
+    volumes: [data:/data]
+    depends_on: [ollama]
+volumes:
+  ollama:
+  data:

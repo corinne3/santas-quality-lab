@@ -1,0 +1,128 @@
+{
+  "elves": "rules",
+  "seconds": 0.5,
+  "worst": {
+    "detection": 1.0,
+    "diagnosis": 0.95,
+    "false_alarm_rate": 0.02,
+    "auditor_catch": 1.0,
+    "auditor_accept": 1.0
+  },
+  "gates": {
+    "detection": true,
+    "diagnosis": true,
+    "false_alarm_rate": true,
+    "auditor_catch": true,
+    "auditor_accept": true
+  },
+  "auditor": {
+    "cases": 60,
+    "auditor_catch": 1.0,
+    "auditor_accept": 1.0
+  },
+  "judge": null,
+  "cells": {
+    "careful/Machine": {
+      "detection": 1.0,
+      "diagnosis": 1.0,
+      "delay": 0.1
+    },
+    "careful/Manpower": {
+      "detection": 1.0,
+      "diagnosis": 1.0,
+      "delay": 0.1
+    },
+    "careful/Material": {
+      "detection": 1.0,
+      "diagnosis": 1.0,
+      "delay": 0.1
+    },
+    "careful/Method": {
+      "detection": 1.0,
+      "diagnosis": 0.95,
+      "delay": 0.1
+    },
+    "careful/Environment": {
+      "detection": 1.0,
+      "diagnosis": 0.95,
+      "delay": 0.1
+    },
+    "careful/Measurement": {
+      "detection": 1.0,
+      "diagnosis": 1.0,
+      "delay": 0
+    },
+    "careful/none": {
+      "false_alarm_rate": 0.02,
+      "inspection_alarm_rate": 0.0
+    },
+    "average/Machine": {
+      "detection": 1.0,
+      "diagnosis": 1.0,
+      "delay": 0.1
+    },
+    "average/Manpower": {
+      "detection": 1.0,
+      "diagnosis": 1.0,
+      "delay": 0.1
+    },
+    "average/Material": {
+      "detection": 1.0,
+      "diagnosis": 1.0,
+      "delay": 0.1
+    },
+    "average/Method": {
+      "detection": 1.0,
+      "diagnosis": 0.95,
+      "delay": 0.1
+    },
+    "average/Environment": {
+      "detection": 1.0,
+      "diagnosis": 0.95,
+      "delay": 0.1
+    },
+    "average/Measurement": {
+      "detection": 1.0,
+      "diagnosis": 1.0,
+      "delay": 0
+    },
+    "average/none": {
+      "false_alarm_rate": 0.02,
+      "inspection_alarm_rate": 0.06
+    },
+    "lazy/Machine": {
+      "detection": 1.0,
+      "diagnosis": 1.0,
+      "delay": 0.1
+    },
+    "lazy/Manpower": {
+      "detection": 1.0,
+      "diagnosis": 1.0,
+      "delay": 0.1
+    },
+    "lazy/Material": {
+      "detection": 1.0,
+      "diagnosis": 1.0,
+      "delay": 0.1
+    },
+    "lazy/Method": {
+      "detection": 1.0,
+      "diagnosis": 0.95,
+      "delay": 0.1
+    },
+    "lazy/Environment": {
+      "detection": 1.0,
+      "diagnosis": 0.95,
+      "delay": 0.1
+    },
+    "lazy/Measurement": {
+      "detection": 1.0,
+      "diagnosis": 1.0,
+      "delay": 0
+    },
+    "lazy/none": {
+      "false_alarm_rate": 0.02,
+      "inspection_alarm_rate": 0.0
+    }
+  }
+}
