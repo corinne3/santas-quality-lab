@@ -24,23 +24,20 @@ class Narrator(Protocol):
 
 
 # ------------------------------------------------------------------ prompts --
-RCA_PROMPT = """You are the Root-Cause Elf in Santa's toy workshop, a Six Sigma expert.
-The statistics are ALREADY decided. Do not change them.
+RCA_PROMPT = """You are the Root-Cause Elf (Six Sigma expert) of Santa's toy workshop. The facts are decided: do not change them.
+Root cause: {top_cause}. Evidence: {evidence}. Symptom seen this round: {symptom}. Fix: {fix}.
+Reasoning to follow (rephrase it): {hints}
+Reply with JSON only, with these 6 keys:
+{{"narrative": "<1-2 sentences, max 40 words, naming {top_cause} as the root cause, numbers only from the facts>",
+ "why1": "<the symptom seen this round>", "why2": "...", "why3": "...", "why4": "...", "why5": "<the root cause>"}}
+Each why: max 14 words. Do not mention any other 6M cause.{feedback}"""
 
-FACTS
-- Root cause (Ishikawa 6M): {top_cause}
-- Evidence: {evidence}
-- Control chart alarm: {rules}
-- Typical defect for this cause: {defect}
-- Corrective action: {fix}
-- Hint for the five whys (you may rephrase, keep the same logic): {hints}
-
-TASK
-Write JSON with two keys:
-"narrative": 1 or 2 short sentences (max 45 words), starting with "Root-Cause Elf:", that name {top_cause}
-  as the root cause and use only numbers from the FACTS.
-"whys": a list of exactly 5 short answers (max 14 words each) for Why 1 ... Why 5, from symptom to root cause.
-Do not mention any other cause from the 6M. Answer with JSON only.{feedback}"""
+# Ollama "structured outputs": the model is forced to fill exactly these keys (no missing why).
+RCA_SCHEMA = {
+    "type": "object",
+    "properties": {"narrative": {"type": "string"}, **{f"why{i}": {"type": "string"} for i in range(1, 6)}},
+    "required": ["narrative", "why1", "why2", "why3", "why4", "why5"],
+}
 
 LETTER_PROMPT = """You are Santa, Quality Manager of the North Pole workshop. Write a short, warm letter
 to Mrs Claus (max 90 words) about this season. Use ONLY these numbers, exactly as written:
@@ -66,9 +63,17 @@ def rca_facts(report: dict) -> dict:
         evidence = f"{top} accounts for {round(100 * rca['share'])}% of this round's defective toys"
     defect = next((d["label"] for d in DEFECTS.values() if d["cause"] == top and d["label"] != "Under-filled"),
                   "good toys rejected")
+    if top == "Measurement":
+        symptom = f"{report['rejects']['false_by_scale']} good toys were thrown away by the scale"
+    elif top == "Inspection":
+        symptom = f"{report['rejects']['false_by_player']} good toys were thrown away at inspection"
+    else:
+        count = next((r["count"] for r in report["pareto"]["rows"] if r["key"] == top), 0)
+        symptom = f"{count} toys came out with {top} defects (typically: {defect.lower()})"
     return {
         "top_cause": top,
         "evidence": evidence,
+        "symptom": symptom,
         "rules": "; ".join(report["rules_triggered"]) or "out of control",
         "defect": defect,
         "fix": FIX[top],
@@ -146,16 +151,24 @@ class OllamaNarrator:
 
         self.model = model or os.getenv("SQL_MODEL", "qwen2.5:1.5b")
         self.label = f"{self.model} (Ollama)"
-        common = dict(model=self.model, temperature=0.2, base_url=base_url or os.getenv("OLLAMA_HOST", "http://localhost:11434"),
+        # keep_alive: the model stays in memory for the whole game (no reload between rounds)
+        common = dict(model=self.model, temperature=0.2, keep_alive="30m",
+                      base_url=base_url or os.getenv("OLLAMA_HOST", "http://localhost:11434"),
                       client_kwargs={"timeout": timeout})
-        self._json = ChatOllama(format="json", num_predict=260, **common)
+        self._json = ChatOllama(format=RCA_SCHEMA, num_predict=220, **common)
         self._text = ChatOllama(num_predict=200, **common)
+        self._tiny = ChatOllama(num_predict=1, **common)
+
+    def warm_up(self) -> None:
+        """Load the model into memory at server start, so the first real call is not slowed by loading."""
+        self._tiny.invoke("ok")
 
     def write_rca(self, facts: dict, feedback: str | None = None) -> dict:
         fb = f"\n\nYour previous answer was rejected by the Auditor Elf: {feedback}. Fix it." if feedback else ""
         msg = self._json.invoke(RCA_PROMPT.format(feedback=fb, **facts))
         data = json.loads(_strip_fences(msg.content))
-        whys = [str(w).strip() for w in data.get("whys", [])]
+        whys = [str(data[f"why{i}"]).strip() for i in range(1, 6) if data.get(f"why{i}")] or \
+            [str(w).strip() for w in data.get("whys", [])]
         return {"narrative": str(data.get("narrative", "")).strip(), "whys": whys}
 
     def write_letter(self, summary: dict) -> str:

@@ -15,6 +15,7 @@
 """
 import os
 import sqlite3
+import threading
 import time
 import uuid
 from typing import Optional, TypedDict
@@ -69,7 +70,8 @@ def build_graph(narrator: Narrator, checkpointer=None):
         except Exception as exc:                               # LLM down, timeout, bad JSON…
             draft, err = None, f"{type(exc).__name__}: {exc}"
         return {"template": template, "facts": facts, "draft": draft, "llm_error": err,
-                "llm_seconds": round(time.perf_counter() - t0, 2), "attempts": state.get("attempts", 0) + 1}
+                "llm_seconds": round(state.get("llm_seconds", 0) + time.perf_counter() - t0, 2),
+                "attempts": state.get("attempts", 0) + 1}
 
     def auditor(state: MeetingState) -> dict:
         n = state["attempts"]
@@ -79,7 +81,10 @@ def build_graph(narrator: Narrator, checkpointer=None):
             result = audit(state["draft"], state["facts"], signal=True)
         summary = {**result, "attempts": n, "fallback": False, "llm_seconds": state.get("llm_seconds")}
         if result["passed"]:
-            rca = {**state["template"], "narrative": state["draft"]["narrative"], "whys": state["draft"]["whys"],
+            text = state["draft"]["narrative"]
+            if not text.startswith("Root-Cause Elf"):
+                text = "Root-Cause Elf: " + text            # always show who is speaking
+            rca = {**state["template"], "narrative": text, "whys": state["draft"]["whys"],
                    "written_by": narrator.label}
         elif n < MAX_ATTEMPTS and state.get("draft") is not None:
             return {"audit": summary, "rca": None}            # → retry with feedback
@@ -155,6 +160,16 @@ class Elves:
         self.narrator = narrator or make_narrator()
         self.graph = build_graph(self.narrator, checkpointer or make_checkpointer())
         self.label = f"LangGraph elves · {self.narrator.label}"
+        if hasattr(self.narrator, "warm_up"):           # load the LLM in the background at start-up
+            threading.Thread(target=self._warm_up, daemon=True).start()
+
+    def _warm_up(self) -> None:
+        try:
+            t0 = time.perf_counter()
+            self.narrator.warm_up()
+            print(f"🔥 {self.narrator.label} loaded in memory ({time.perf_counter() - t0:.1f} s)")
+        except Exception as exc:
+            print(f"warm-up skipped: {exc}")
 
     @staticmethod
     def _config(thread_id: str) -> dict:
@@ -163,7 +178,7 @@ class Elves:
     def analyze(self, payload: dict) -> dict:
         """Run the meeting for one round. If the line is out of control the graph pauses at Santa."""
         thread_id = f"{payload['game_id']}-r{payload['round']}-{uuid.uuid4().hex[:6]}"
-        fresh = {"payload": payload, "attempts": 0, "audit": None, "rca": None, "draft": None,
+        fresh = {"payload": payload, "attempts": 0, "llm_seconds": 0.0, "audit": None, "rca": None, "draft": None,
                  "decision": None, "outcome": None}
         state = self.graph.invoke(fresh, self._config(thread_id))
         report = dict(state["report"])

@@ -399,7 +399,9 @@
       if (rep.audit) {   // LangGraph elves only: who wrote the text and did the Auditor Elf accept it?
         const au = document.createElement("p"); au.className = "audit " + (rep.audit.fallback ? "warn" : "ok");
         au.textContent = rep.audit.fallback
-          ? "⚠ Auditor Elf rejected the LLM text (" + rep.audit.issues[0] + ") — safe template shown instead."
+          ? "⚠ Auditor Elf rejected the LLM text after " + rep.audit.attempts + " attempt" + (rep.audit.attempts > 1 ? "s" : "") +
+            " (" + rep.audit.issues[0] + ")" + (rep.audit.llm_seconds ? ", " + rep.audit.llm_seconds + " s of LLM time" : "") +
+            " — safe template shown instead."
           : "✓ Checked by the Auditor Elf — written by " + rep.rca.written_by +
             (rep.audit.llm_seconds != null ? " in " + rep.audit.llm_seconds + " s" : "") +
             (rep.audit.attempts > 1 ? " (2nd draft, the 1st one was rejected)" : "") + ".";
